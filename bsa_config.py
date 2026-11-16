@@ -11,6 +11,26 @@ BSAI ComfyUI Prism —— 分辨率档位与 BSA 稀疏注意力参数配置
 """
 from dataclasses import dataclass
 
+# 官方 README 的 bucket 配置：720p / 1080p temporal_max_length = 289，2K = 265。
+# 超出该上限的帧数官方未参与训练，画面细节与音画同步都会退化。
+OFFICIAL_TEMPORAL_MAX_720P_1080P = 289
+OFFICIAL_TEMPORAL_MAX_2K = 265
+# 长边 >= 2048 视为 2K 档（2560x1440 / 1440x2560 的长边都是 2560）
+OFFICIAL_2K_LONG_SIDE = 2048
+
+
+def official_temporal_cap(height: int, width: int) -> int:
+    """按目标分辨率返回官方时序上限（像素帧）。
+
+    720p / 1080p -> 289；2K -> 265。判定依据是长边（2K 档长边 2560，
+    1080p 档长边 1920），与 ResolutionProfile 的几何一致。
+    """
+    long_side = max(int(height), int(width))
+    if long_side >= OFFICIAL_2K_LONG_SIDE:
+        return OFFICIAL_TEMPORAL_MAX_2K
+    return OFFICIAL_TEMPORAL_MAX_720P_1080P
+
+
 
 @dataclass(frozen=True)
 class ResolutionProfile:
@@ -24,6 +44,8 @@ class ResolutionProfile:
     num_frames: int
     vae_tiling: bool
     note: str
+    # 官方训练/推理时序上限（像素帧）：720p/1080p=289，2K=265
+    max_frames: int = OFFICIAL_TEMPORAL_MAX_720P_1080P
 
 
 RESOLUTION_PROFILES = {
@@ -67,6 +89,7 @@ RESOLUTION_PROFILES = {
         num_frames=205,
         vae_tiling=True,
         note="Official recommended 4+ x80GB FSDP; not practical on a single GPU.",
+        max_frames=OFFICIAL_TEMPORAL_MAX_2K,
     ),
     # --- Portrait ---
     "Portrait 480p (480x848)": ResolutionProfile(
@@ -108,6 +131,7 @@ RESOLUTION_PROFILES = {
         num_frames=205,
         vae_tiling=True,
         note="Portrait 2K; requires 4+ x80GB FSDP.",
+        max_frames=OFFICIAL_TEMPORAL_MAX_2K,
     ),
     # --- Custom ---
     "Custom": ResolutionProfile(

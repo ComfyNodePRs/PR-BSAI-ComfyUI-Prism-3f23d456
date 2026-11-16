@@ -27,7 +27,9 @@ from .bsa_config import (
     BSAParams,
     DEFAULT_NEGATIVE_PROMPT,
     RESOLUTION_ORDER,
+    OFFICIAL_TEMPORAL_MAX_2K,
     RESOLUTION_PROFILES,
+    official_temporal_cap,
     _LEGACY_RESOLUTION_MAP,
 )
 from . import model_manager
@@ -513,6 +515,16 @@ class BSAIPrismSampler:
             raw_frames = int(duration * fps)
             num_frames = max(17, ((raw_frames - 1) // 4) * 4 + 1)
             _log(f"auto_duration: audio {duration:.2f}s -> {num_frames} frames")
+
+        # 官方时序上限：720p/1080p = 289 帧，2K = 265 帧（README temporal_max_length）。
+        # 超出部分官方未训练过，只做夹取并显式打印，不静默降级。
+        _cap = official_temporal_cap(h, w)
+        if int(num_frames) > _cap:
+            _log(
+                f"num_frames {num_frames} -> {_cap} (official temporal cap: "
+                f"{'2K=265' if _cap == OFFICIAL_TEMPORAL_MAX_2K else '720p/1080p=289'} frames)"
+            )
+            num_frames = _cap
 
         _log(
             f"sampling: {h}x{w} @ {fps}fps, {num_frames} frames, {num_inference_steps} steps, "
